@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Gross-Up – CDB</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 2rem 2.5rem;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #1a365d;
+      margin-bottom: .25rem;
+    }
+
+    .subtitle {
+      font-size: .875rem;
+      color: #718096;
+      margin-bottom: 2rem;
+    }
+
+    /* ---- tabs ---- */
+    .tabs {
+      display: flex;
+      gap: .5rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: .55rem .75rem;
+      border: 2px solid #bee3f8;
+      border-radius: 8px;
+      background: #ebf8ff;
+      color: #2b6cb0;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+
+    .tab-btn.active {
+      background: #2b6cb0;
+      color: #fff;
+      border-color: #2b6cb0;
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: #bee3f8;
+    }
+
+    /* ---- form ---- */
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+
+    .field { display: flex; flex-direction: column; gap: .35rem; }
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: .8rem;
+      font-weight: 600;
+      color: #4a5568;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    input[type="number"], select {
+      padding: .6rem .75rem;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 1rem;
+      color: #2d3748;
+      background: #f7fafc;
+      transition: border-color .15s, box-shadow .15s;
+      width: 100%;
+    }
+
+    input[type="number"]:focus, select:focus {
+      outline: none;
+      border-color: #4299e1;
+      box-shadow: 0 0 0 3px rgba(66,153,225,.25);
+      background: #fff;
+    }
+
+    .hint {
+      font-size: .75rem;
+      color: #a0aec0;
+      margin-top: -.15rem;
+    }
+
+    .calc-btn {
+      margin-top: 1.5rem;
+      width: 100%;
+      padding: .75rem;
+      background: #2b6cb0;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+    }
+
+    .calc-btn:hover { background: #2c5282; }
+    .calc-btn:active { transform: scale(.98); }
+
+    /* ---- results ---- */
+    .results {
+      margin-top: 1.75rem;
+      background: #ebf8ff;
+      border: 1.5px solid #bee3f8;
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .results h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #2b6cb0;
+      margin-bottom: 1rem;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem 1.5rem;
+    }
+
+    @media (max-width: 480px) { .result-grid { grid-template-columns: 1fr; } }
+
+    .result-item { display: flex; flex-direction: column; gap: .15rem; }
+
+    .result-label {
+      font-size: .75rem;
+      font-weight: 600;
+      color: #4a5568;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .result-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #1a365d;
+    }
+
+    .result-value.highlight { color: #276749; }
+    .result-value.muted { font-size: 1rem; color: #4a5568; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #bee3f8;
+      margin: .9rem 0;
+    }
+
+    /* IR badge */
+    .ir-info {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      background: #fff5f5;
+      border: 1px solid #fed7d7;
+      border-radius: 6px;
+      padding: .3rem .65rem;
+      font-size: .8rem;
+      color: #c53030;
+      font-weight: 600;
+      margin-top: .75rem;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Calculadora de Gross-Up – CDB</h1>
+  <p class="subtitle">Converta taxas brutas em líquidas e compare com investimentos isentos (LCI / LCA / Poupança).</p>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('bruto')">Bruto → Líquido</button>
+    <button class="tab-btn" onclick="switchTab('liquido')">Líquido → Bruto</button>
+    <button class="tab-btn" onclick="switchTab('comparar')">Comparar Investimentos</button>
+  </div>
+
+  <!-- ===== TAB 1: Bruto → Líquido ===== -->
+  <div id="tab-bruto" class="section active">
+    <div class="grid">
+      <div class="field">
+        <label>Taxa Bruta do CDB (% a.a.)</label>
+        <input type="number" id="b-taxa-bruta" placeholder="Ex: 12.5" step="0.01" min="0" />
+      </div>
+      <div class="field">
+        <label>Prazo do Investimento</label>
+        <select id="b-prazo">
+          <option value="22.5">Até 180 dias (22,5%)</option>
+          <option value="20">181 – 360 dias (20%)</option>
+          <option value="17.5" selected>361 – 720 dias (17,5%)</option>
+          <option value="15">Acima de 720 dias (15%)</option>
+        </select>
+        <span class="hint">Determina a alíquota regressiva de IR.</span>
+      </div>
+      <div class="field">
+        <label>CDI Atual (% a.a.) <em style="font-weight:400;text-transform:none">(opcional)</em></label>
+        <input type="number" id="b-cdi" placeholder="Ex: 10.5" step="0.01" min="0" />
+        <span class="hint">Necessário para exibir % do CDI.</span>
+      </div>
+    </div>
+    <button class="calc-btn" onclick="calcBrutoLiquido()">Calcular</button>
+
+    <div id="b-resultado" class="results hidden">
+      <h2>Resultado</h2>
+      <div class="result-grid">
+        <div class="result-item">
+          <span class="result-label">Taxa Bruta</span>
+          <span class="result-value" id="b-res-bruta">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Taxa Líquida (após IR)</span>
+          <span class="result-value highlight" id="b-res-liquida">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">IR Retido (% a.a.)</span>
+          <span class="result-value muted" id="b-res-ir">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Alíquota de IR</span>
+          <span class="result-value muted" id="b-res-aliquota">—</span>
+        </div>
+        <div class="result-item" id="b-cdi-group">
+          <span class="result-label">CDB em % do CDI (bruto)</span>
+          <span class="result-value muted" id="b-res-cdi-bruto">—</span>
+        </div>
+        <div class="result-item" id="b-cdi-liq-group">
+          <span class="result-label">CDB em % do CDI (líquido)</span>
+          <span class="result-value highlight" id="b-res-cdi-liq">—</span>
+        </div>
+      </div>
+      <div class="ir-info" id="b-ir-badge"></div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 2: Líquido → Bruto ===== -->
+  <div id="tab-liquido" class="section">
+    <div class="grid">
+      <div class="field">
+        <label>Taxa Líquida desejada (% a.a.)</label>
+        <input type="number" id="l-taxa-liq" placeholder="Ex: 9.0" step="0.01" min="0" />
+      </div>
+      <div class="field">
+        <label>Prazo do Investimento</label>
+        <select id="l-prazo">
+          <option value="22.5">Até 180 dias (22,5%)</option>
+          <option value="20">181 – 360 dias (20%)</option>
+          <option value="17.5" selected>361 – 720 dias (17,5%)</option>
+          <option value="15">Acima de 720 dias (15%)</option>
+        </select>
+        <span class="hint">Determina a alíquota regressiva de IR.</span>
+      </div>
+      <div class="field">
+        <label>CDI Atual (% a.a.) <em style="font-weight:400;text-transform:none">(opcional)</em></label>
+        <input type="number" id="l-cdi" placeholder="Ex: 10.5" step="0.01" min="0" />
+      </div>
+    </div>
+    <button class="calc-btn" onclick="calcLiquidoBruto()">Calcular</button>
+
+    <div id="l-resultado" class="results hidden">
+      <h2>Resultado</h2>
+      <div class="result-grid">
+        <div class="result-item">
+          <span class="result-label">Taxa Bruta Necessária</span>
+          <span class="result-value highlight" id="l-res-bruta">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Taxa Líquida</span>
+          <span class="result-value" id="l-res-liquida">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">IR Retido (% a.a.)</span>
+          <span class="result-value muted" id="l-res-ir">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Alíquota de IR</span>
+          <span class="result-value muted" id="l-res-aliquota">—</span>
+        </div>
+        <div class="result-item" id="l-cdi-group">
+          <span class="result-label">CDB em % do CDI (bruto)</span>
+          <span class="result-value muted" id="l-res-cdi-bruto">—</span>
+        </div>
+        <div class="result-item" id="l-cdi-liq-group">
+          <span class="result-label">CDB em % do CDI (líquido)</span>
+          <span class="result-value muted" id="l-res-cdi-liq">—</span>
+        </div>
+      </div>
+      <div class="ir-info" id="l-ir-badge"></div>
+    </div>
+  </div>
+
+  <!-- ===== TAB 3: Comparar ===== -->
+  <div id="tab-comparar" class="section">
+    <div class="grid">
+      <div class="field">
+        <label>Taxa Bruta do CDB (% a.a.)</label>
+        <input type="number" id="c-cdb" placeholder="Ex: 13.0" step="0.01" min="0" />
+      </div>
+      <div class="field">
+        <label>Prazo do Investimento</label>
+        <select id="c-prazo">
+          <option value="22.5">Até 180 dias (22,5%)</option>
+          <option value="20">181 – 360 dias (20%)</option>
+          <option value="17.5" selected>361 – 720 dias (17,5%)</option>
+          <option value="15">Acima de 720 dias (15%)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Taxa da LCI / LCA (% a.a.)</label>
+        <input type="number" id="c-lci" placeholder="Ex: 10.5" step="0.01" min="0" />
+        <span class="hint">Isenta de IR para pessoa física.</span>
+      </div>
+      <div class="field">
+        <label>CDI Atual (% a.a.)</label>
+        <input type="number" id="c-cdi" placeholder="Ex: 10.5" step="0.01" min="0" />
+      </div>
+    </div>
+    <button class="calc-btn" onclick="calcComparar()">Comparar</button>
+
+    <div id="c-resultado" class="results hidden">
+      <h2>Comparativo (base líquida)</h2>
+      <div class="result-grid">
+        <div class="result-item">
+          <span class="result-label">CDB Líquido</span>
+          <span class="result-value" id="c-res-cdb-liq">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">LCI / LCA</span>
+          <span class="result-value" id="c-res-lci">—</span>
+        </div>
+        <div class="result-item" id="c-cdi-cdb-g">
+          <span class="result-label">CDB: % CDI líquido</span>
+          <span class="result-value muted" id="c-res-cdb-pct">—</span>
+        </div>
+        <div class="result-item" id="c-cdi-lci-g">
+          <span class="result-label">LCI/LCA: % CDI</span>
+          <span class="result-value muted" id="c-res-lci-pct">—</span>
+        </div>
+      </div>
+      <hr class="divider" />
+      <div class="result-item">
+        <span class="result-label">Veredito</span>
+        <span class="result-value" id="c-veredito" style="font-size:1rem;"></span>
+      </div>
+      <div style="margin-top:.75rem;">
+        <span class="result-label">Gross-Up da LCI/LCA</span>
+        <div style="margin-top:.25rem;font-size:.875rem;color:#4a5568;" id="c-grossup-info"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function fmt(v, dec = 2) {
+    return v.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['bruto','liquido','comparar'][i] === name);
+    });
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+  }
+
+  function irLabel(rate) {
+    if (rate === 22.5) return 'até 180 dias';
+    if (rate === 20)   return '181–360 dias';
+    if (rate === 17.5) return '361–720 dias';
+    return 'acima de 720 dias';
+  }
+
+  // ---- Bruto → Líquido ----
+  function calcBrutoLiquido() {
+    const bruta   = parseFloat(document.getElementById('b-taxa-bruta').value);
+    const aliq    = parseFloat(document.getElementById('b-prazo').value);
+    const cdi     = parseFloat(document.getElementById('b-cdi').value);
+
+    if (isNaN(bruta) || bruta <= 0) { alert('Informe a taxa bruta.'); return; }
+
+    const liquida = bruta * (1 - aliq / 100);
+    const ir      = bruta - liquida;
+
+    document.getElementById('b-res-bruta').textContent    = fmt(bruta) + '% a.a.';
+    document.getElementById('b-res-liquida').textContent  = fmt(liquida) + '% a.a.';
+    document.getElementById('b-res-ir').textContent       = fmt(ir) + '% a.a.';
+    document.getElementById('b-res-aliquota').textContent = aliq + '%';
+    document.getElementById('b-ir-badge').textContent     = '⚠ Alíquota de IR: ' + aliq + '% (' + irLabel(aliq) + ')';
+
+    const hasCdi = !isNaN(cdi) && cdi > 0;
+    document.getElementById('b-cdi-group').classList.toggle('hidden', !hasCdi);
+    document.getElementById('b-cdi-liq-group').classList.toggle('hidden', !hasCdi);
+    if (hasCdi) {
+      document.getElementById('b-res-cdi-bruto').textContent = fmt(bruta / cdi * 100) + '% do CDI';
+      document.getElementById('b-res-cdi-liq').textContent   = fmt(liquida / cdi * 100) + '% do CDI';
+    }
+
+    document.getElementById('b-resultado').classList.remove('hidden');
+  }
+
+  // ---- Líquido → Bruto (gross-up) ----
+  function calcLiquidoBruto() {
+    const liquida = parseFloat(document.getElementById('l-taxa-liq').value);
+    const aliq    = parseFloat(document.getElementById('l-prazo').value);
+    const cdi     = parseFloat(document.getElementById('l-cdi').value);
+
+    if (isNaN(liquida) || liquida <= 0) { alert('Informe a taxa líquida desejada.'); return; }
+
+    const bruta = liquida / (1 - aliq / 100);
+    const ir    = bruta - liquida;
+
+    document.getElementById('l-res-bruta').textContent    = fmt(bruta) + '% a.a.';
+    document.getElementById('l-res-liquida').textContent  = fmt(liquida) + '% a.a.';
+    document.getElementById('l-res-ir').textContent       = fmt(ir) + '% a.a.';
+    document.getElementById('l-res-aliquota').textContent = aliq + '%';
+    document.getElementById('l-ir-badge').textContent     = '⚠ Alíquota de IR: ' + aliq + '% (' + irLabel(aliq) + ')';
+
+    const hasCdi = !isNaN(cdi) && cdi > 0;
+    document.getElementById('l-cdi-group').classList.toggle('hidden', !hasCdi);
+    document.getElementById('l-cdi-liq-group').classList.toggle('hidden', !hasCdi);
+    if (hasCdi) {
+      document.getElementById('l-res-cdi-bruto').textContent = fmt(bruta / cdi * 100) + '% do CDI';
+      document.getElementById('l-res-cdi-liq').textContent   = fmt(liquida / cdi * 100) + '% do CDI';
+    }
+
+    document.getElementById('l-resultado').classList.remove('hidden');
+  }
+
+  // ---- Comparar ----
+  function calcComparar() {
+    const cdb  = parseFloat(document.getElementById('c-cdb').value);
+    const aliq = parseFloat(document.getElementById('c-prazo').value);
+    const lci  = parseFloat(document.getElementById('c-lci').value);
+    const cdi  = parseFloat(document.getElementById('c-cdi').value);
+
+    if (isNaN(cdb) || cdb <= 0) { alert('Informe a taxa bruta do CDB.'); return; }
+    if (isNaN(lci) || lci <= 0) { alert('Informe a taxa da LCI/LCA.'); return; }
+
+    const cdbLiq       = cdb * (1 - aliq / 100);
+    // Gross-up: qual seria a taxa bruta de CDB equivalente à LCI (isenta)?
+    const grossUpLci   = lci / (1 - aliq / 100);
+
+    const hasCdi = !isNaN(cdi) && cdi > 0;
+
+    document.getElementById('c-res-cdb-liq').textContent = fmt(cdbLiq) + '% a.a.';
+    document.getElementById('c-res-lci').textContent     = fmt(lci) + '% a.a. (isenta)';
+
+    document.getElementById('c-cdi-cdb-g').classList.toggle('hidden', !hasCdi);
+    document.getElementById('c-cdi-lci-g').classList.toggle('hidden', !hasCdi);
+    if (hasCdi) {
+      document.getElementById('c-res-cdb-pct').textContent = fmt(cdbLiq / cdi * 100) + '% do CDI';
+      document.getElementById('c-res-lci-pct').textContent = fmt(lci / cdi * 100) + '% do CDI';
+    }
+
+    // Veredito
+    const diff = cdbLiq - lci;
+    let veredito, color;
+    if (Math.abs(diff) < 0.01) {
+      veredito = 'Os dois investimentos são equivalentes líquidos.';
+      color = '#4a5568';
+    } else if (cdbLiq > lci) {
+      veredito = `CDB é mais rentável líquido por ${fmt(diff)}% a.a. (${fmt(diff)} pp/ano sobre a LCI/LCA).`;
+      color = '#276749';
+    } else {
+      veredito = `LCI/LCA é mais rentável líquido por ${fmt(-diff)}% a.a. O CDB precisaria pagar ${fmt(grossUpLci)}% bruto para empatar.`;
+      color = '#c05621';
+    }
+    const el = document.getElementById('c-veredito');
+    el.textContent = veredito;
+    el.style.color = color;
+
+    document.getElementById('c-grossup-info').innerHTML =
+      `A taxa bruta equivalente de CDB para igualar a LCI/LCA de <strong>${fmt(lci)}%</strong> com alíquota de <strong>${aliq}%</strong> é: ` +
+      `<strong>${fmt(grossUpLci)}% a.a.</strong>` +
+      (hasCdi ? ` (${fmt(grossUpLci / cdi * 100)}% do CDI)` : '') +
+      `.<br><small style="color:#718096">Fórmula: taxa bruta = taxa isenta ÷ (1 − alíquota IR)</small>`;
+
+    document.getElementById('c-resultado').classList.remove('hidden');
+  }
+
+  // Allow Enter key to trigger calc
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const active = document.querySelector('.section.active');
+    if (!active) return;
+    active.querySelector('.calc-btn')?.click();
+  });
+</script>
+</body>
+</html>
